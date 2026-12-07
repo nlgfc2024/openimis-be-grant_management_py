@@ -60,6 +60,8 @@ class BusinessPlanDocumentApiTest(TestCase):
         response = business_plan_document(request, document.id)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Cache-Control"], "private, no-store")
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        self.assertTrue(response["Content-Disposition"].startswith("inline"))
         self.assertEqual(b"".join(response.streaming_content), b"%PDF-1.7 plan")
 
     def test_upload_requires_the_grant_permission(self):
@@ -67,9 +69,17 @@ class BusinessPlanDocumentApiTest(TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertFalse(BusinessPlanDocument.objects.exists())
 
-    def test_only_supported_business_plan_file_types_are_accepted(self):
-        response = self.upload(self.maker, filename="plan.txt", content=b"plan")
-        self.assertEqual(response.status_code, 400)
+    def test_only_pdf_business_plans_are_accepted(self):
+        for filename, content in (
+            ("plan.txt", b"plan"),
+            ("plan.doc", b"\xd0\xcf\x11\xe0 word"),
+            ("plan.docx", b"PK\x03\x04 word"),
+            ("plan.pdf", b"PK\x03\x04 a renamed docx"),
+        ):
+            with self.subTest(filename=filename):
+                response = self.upload(self.maker, filename=filename, content=content)
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.data["error"], "Upload the business plan as a PDF.")
         self.assertFalse(BusinessPlanDocument.objects.exists())
 
     def test_a_user_without_grant_rights_cannot_open_a_document(self):
