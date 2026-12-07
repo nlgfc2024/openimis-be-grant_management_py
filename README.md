@@ -177,11 +177,12 @@ a reference. The module stores it in `BusinessPlanDocument` (table
 `grant_management/business_plans/` in the default storage):
 
 - `POST /api/grant_management/business-plan-documents/` (multipart: `beneficiary_id`,
-  `is_group`, `file`) needs right `210001` and access to the programme. It accepts a
-  PDF, DOC or DOCX file under 25 MB and returns `document_id`, which the proposal
-  submits as `business_plan_document_id`.
+  `is_group`, `file`) needs right `210001` and access to the programme. It accepts
+  only a PDF (a `.pdf` name and PDF content) under 25 MB, so every plan can be
+  previewed in the browser, and returns `document_id`, which the proposal submits as
+  `business_plan_document_id`.
 - `GET /api/grant_management/business-plan-documents/<document_id>/` returns the
-  file (PDFs inline, Word files as downloads, never cached) to IMIS administrators,
+  PDF inline, for preview in the browser, never cached, to IMIS administrators,
   users with `210001`, and users with `210003` who are executors of an open approval
   for that document or when it is the beneficiary's approved one. Anyone else, and
   anyone without access to the programme, gets 404.

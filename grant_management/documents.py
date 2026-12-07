@@ -17,11 +17,9 @@ from grant_management.constants import BUSINESS_PLAN_DOCUMENT_KEY
 logger = logging.getLogger(__name__)
 
 MAX_BUSINESS_PLAN_BYTES = 25 * 1024 * 1024
-DOCUMENT_TYPES = {
-    ".doc": "application/msword",
-    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    ".pdf": "application/pdf",
-}
+# Business plans are PDF only, so every plan can be previewed in the browser.
+PDF_CONTENT_TYPE = "application/pdf"
+PDF_SIGNATURE = b"%PDF-"
 TASK_SOURCE = "calcrule_attendance_grant.plan_approval"
 OPEN_TASK_STATUSES = ("RECEIVED", "ACCEPTED")
 
@@ -42,6 +40,13 @@ def _require_benefit_plan_access(user, benefit_plan_id):
 def _allowed_filename(filename):
     safe_name = filename.replace("\\", "/").rsplit("/", 1)[-1]
     return get_valid_filename(safe_name)[:255]
+
+
+def _is_pdf(uploaded_file):
+    uploaded_file.seek(0)
+    signature = uploaded_file.read(len(PDF_SIGNATURE))
+    uploaded_file.seek(0)
+    return signature == PDF_SIGNATURE
 
 
 def business_plan_document_belongs_to(document_id, beneficiary):
@@ -90,10 +95,8 @@ def upload_business_plan_document(request):
                         status=status.HTTP_400_BAD_REQUEST)
 
     filename = _allowed_filename(uploaded_file.name or "business-plan")
-    extension = PurePosixPath(filename).suffix.lower()
-    content_type = DOCUMENT_TYPES.get(extension)
-    if content_type is None:
-        return Response({"success": False, "error": "Upload a PDF, DOC or DOCX business plan."},
+    if PurePosixPath(filename).suffix.lower() != ".pdf" or not _is_pdf(uploaded_file):
+        return Response({"success": False, "error": "Upload the business plan as a PDF."},
                         status=status.HTTP_400_BAD_REQUEST)
 
     document = BusinessPlanDocument.objects.create(
@@ -103,7 +106,7 @@ def upload_business_plan_document(request):
         else BusinessPlanDocument.BeneficiaryType.INDIVIDUAL,
         file=uploaded_file,
         original_filename=filename,
-        content_type=content_type,
+        content_type=PDF_CONTENT_TYPE,
         size=uploaded_file.size,
         uploaded_by=request.user,
     )
@@ -176,7 +179,7 @@ def business_plan_document(request, document_id):
     response = FileResponse(
         handle,
         content_type=document.content_type,
-        as_attachment=document.content_type != "application/pdf",
+        as_attachment=document.content_type != PDF_CONTENT_TYPE,
         filename=document.original_filename,
     )
     response["X-Content-Type-Options"] = "nosniff"
