@@ -251,6 +251,20 @@ class GrantUploadTest(TestCase):
         self.assertIn("the first tranche is already being paid", row_errors(upload)[str(self.beneficiary.id)][0]["note"])
         self.assertEqual(row_errors(upload)[str(self.other.id)], [])
 
+    def test_a_paid_row_cannot_replace_its_business_plan_document(self):
+        self.beneficiary.__class__.objects.filter(id=self.beneficiary.id).update(
+            json_ext={**self.beneficiary.json_ext, BUSINESS_PLAN_DOCUMENT_KEY: self.document_id(self.beneficiary)})
+        self.documents.pop(str(self.beneficiary.id))  # the next call uploads a second document
+        replacement = self.document_id(self.beneficiary)
+        paid = {str(self.beneficiary.id): [{"tranche": 1, "grant_component": "cash"}]}
+        with patch("grant_management.payment_state.tranche_one_benefits", return_value=paid):
+            upload, _ = self.upload({"ID": str(self.beneficiary.id), BUSINESS_PLAN_DOCUMENT_KEY: replacement})
+        self.assertEqual(row_errors(upload)[str(self.beneficiary.id)], [{
+            "field_name": BUSINESS_PLAN_DOCUMENT_KEY,
+            "note": "the first tranche is already being paid, so these can no longer change: %s"
+                    % BUSINESS_PLAN_DOCUMENT_KEY,
+        }])
+
     def test_an_approval_that_fails_midway_saves_no_row(self):
         upload, _ = self.upload({"ID": str(self.beneficiary.id), "approved_grant_amount": 1000},
                                 {"ID": str(self.other.id), "approved_grant_amount": 1100})

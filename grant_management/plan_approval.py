@@ -59,7 +59,8 @@ GROUP_BENEFICIARY = "GroupBeneficiary"
 REASON_KEY = "reason"
 
 AMOUNT_KEYS = tuple(key for key in GRANT_KEYS if key.endswith("_amount"))
-# What sizes the first tranche: frozen once any part of it is paid.
+# The whole grant, business plan document included: freely changed before the first
+# payment, frozen once any part of tranche one is paid.
 FROZEN_ONCE_PAID_KEYS = GRANT_KEYS
 
 
@@ -200,7 +201,7 @@ class PlanApprovalService:
 
 def frozen_changes(beneficiary, current, proposed):
     """Why ``proposed`` may not change the grant, or None: once any part of the first
-    tranche is paid, the grant types, amount and tranche amounts that sized it stay."""
+    tranche is paid, the grant types, amounts and business plan document stay."""
     changed = changed_keys(current, {**current, **proposed}, FROZEN_ONCE_PAID_KEYS)
     if changed and payment_state.tranche_one_benefits(beneficiary.benefit_plan_id, [beneficiary.id]):
         return _("The first tranche is already being paid, so these can no longer change: %s.") % ", ".join(changed)
