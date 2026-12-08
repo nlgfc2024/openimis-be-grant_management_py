@@ -7,9 +7,11 @@ management reads those records to freeze a grant once payment starts and to acce
 utilization assessment only after tranche one is paid in full; the rule reads them to
 pay tranche two.
 """
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal
 
-from grant_management.constants import GRANT_COMPONENT_CASH, GRANT_COMPONENT_IN_KIND, IN_KIND_TYPES
+from grant_management.constants import (
+    CASH, GRANT_COMPONENT_CASH, GRANT_COMPONENT_IN_KIND, GRANT_TYPES, IN_KIND_TYPES,
+)
 
 BENEFIT_RECORD_KEY = "attendance_grant"
 
@@ -62,13 +64,7 @@ def tranche_one_shortfall(records):
 
     if not records:
         return "no tranche-one payment of the programme"
-    record = records[0]
-    parts = {
-        GRANT_COMPONENT_CASH: _amount(record.get("cash_amount")),
-        GRANT_COMPONENT_IN_KIND: sum(
-            (_amount(record.get("%s_amount" % grant_type.lower())) for grant_type in IN_KIND_TYPES),
-            Decimal("0")),
-    }
+    parts = _recorded_parts(records[0])
     paid_components = {item.get("grant_component") for item in records}
     missing = ["%s (%s)" % (component, amount) for component, amount in parts.items()
                if amount > 0 and component not in paid_components]
@@ -81,12 +77,20 @@ def tranche_one_shortfall(records):
     return None
 
 
-def _amount(value):
-    """A recorded amount to the cent, as the rule recorded it; anything else counts as 0."""
-    if value is None or isinstance(value, bool):
-        return Decimal("0.00")
-    try:
-        number = Decimal(str(value))
-    except (InvalidOperation, ValueError):
-        return Decimal("0.00")
-    return number.quantize(Decimal("0.01")) if number.is_finite() else Decimal("0.00")
+def _recorded_parts(record):
+    """{grant component: amount} of the tranche a benefit recorded, counting only the
+    recorded grant types: the cash part, and the in-kind part summed over equipment and
+    service. The rule writes these amounts itself, so a malformed one raises instead of
+    reading as nothing paid."""
+    grant_types = [grant_type for grant_type in GRANT_TYPES if grant_type in (record.get("grant_types") or [])]
+    amounts = {grant_type: _cents(record.get("%s_amount" % grant_type.lower(), 0)) for grant_type in grant_types}
+    return {
+        GRANT_COMPONENT_CASH: amounts.get(CASH, Decimal("0.00")),
+        GRANT_COMPONENT_IN_KIND: sum((amounts.get(grant_type, Decimal("0.00")) for grant_type in IN_KIND_TYPES),
+                                     Decimal("0.00")),
+    }
+
+
+def _cents(value):
+    """A recorded amount to the cent, rounded as the rule rounds it."""
+    return Decimal(str(value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
