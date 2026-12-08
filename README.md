@@ -65,8 +65,9 @@ Plan approval uses the CoreMIS maker-checker tasks:
    the beneficiary is locked while a submission is checked and created, so two
    requests cannot both create one. A proposal needs a business plan document uploaded
    for the beneficiary (see [Business plan documents](#business-plan-documents)).
-   Once any part of the first tranche is paid, the grant types, amount and tranche
-   amounts can no longer change; the business plan document can.
+   Until the first payment the grant details can change freely. Once any part of the
+   first tranche is paid, they are frozen: the grant types, amount, tranche amounts and
+   business plan document can no longer change.
 2. The task goes to the task group whose `task_sources` include
    `calcrule_attendance_grant.plan_approval`. Its executors approve or reject it with
    the standard task resolution, under the group's completion policy. Deciding needs
