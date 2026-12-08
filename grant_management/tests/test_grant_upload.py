@@ -139,6 +139,25 @@ class GrantUploadTest(TestCase):
             "note": "must be an uploaded business plan document for this beneficiary",
         }])
 
+    def test_a_document_id_is_stored_in_canonical_form(self):
+        upload, summary = self.upload({
+            "ID": str(self.beneficiary.id), "approved_grant_amount": 1000,
+            BUSINESS_PLAN_DOCUMENT_KEY: "  %s " % self.document_id(self.beneficiary).upper(),
+        })
+        self.assertEqual(summary["invalid"], 0)
+        incoming = self.task(upload).data["rows"][0]["incoming_data"]
+        self.assertEqual(incoming[BUSINESS_PLAN_DOCUMENT_KEY], self.document_id(self.beneficiary))
+
+    def test_a_document_id_that_is_not_an_id_is_rejected(self):
+        upload, summary = self.upload({
+            "ID": str(self.beneficiary.id), "approved_grant_amount": 1000, BUSINESS_PLAN_DOCUMENT_KEY: "plan.pdf",
+        })
+        self.assertEqual(summary["invalid"], 1)
+        self.assertEqual(row_errors(upload)[str(self.beneficiary.id)], [{
+            "field_name": BUSINESS_PLAN_DOCUMENT_KEY,
+            "note": "must be an uploaded business plan document for this beneficiary",
+        }])
+
     def test_approving_the_file_records_every_row_as_approved(self):
         upload, _ = self.upload(
             {"ID": str(self.beneficiary.id), "grant_types": "CASH", "approved_grant_amount": 1000},

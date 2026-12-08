@@ -54,7 +54,7 @@ WORKFLOW_GROUP = "socialProtection"
 ID_COLUMN = "ID"
 
 AMOUNT_KEYS = tuple(key for key in GRANT_KEYS if key.endswith("_amount"))
-TEXT_KEYS = (BUSINESS_PLAN_DOCUMENT_KEY, "utilization_assessed_by", "utilization_notes")
+TEXT_KEYS = ("utilization_assessed_by", "utilization_notes")
 DATE_KEYS = ("utilization_assessed_on",)
 YES_NO = ("YES", "NO")
 CENT = Decimal("0.01")
@@ -322,6 +322,12 @@ class GrantUtilizationUpload:
             return _json_number(number), None
         if key in DATE_KEYS:
             return _date(value)
+        if key == BUSINESS_PLAN_DOCUMENT_KEY:
+            # Stored as the tab stores it, so the document checks compare like with like.
+            document_id = _uuid(value)
+            if document_id is None:
+                return None, "must be an uploaded business plan document for this beneficiary"
+            return str(document_id), None
         return _text(value)
 
     @staticmethod
