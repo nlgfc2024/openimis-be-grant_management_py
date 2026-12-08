@@ -6,11 +6,14 @@ from rest_framework.test import APIRequestFactory, force_authenticate
 
 from grant_management.documents import business_plan_document, upload_business_plan_document
 from grant_management.models import BusinessPlanDocument
-from grant_management.plan_approval import TASK_SOURCE, PlanApprovalService
+from grant_management.plan_approval import (
+    INDIVIDUAL_BENEFICIARY, TASK_SOURCE, UPLOAD_BUSINESS_EVENT, PlanApprovalService,
+)
 from grant_management.constants import BUSINESS_PLAN_DOCUMENT_KEY
 from grant_management.tests.helpers import create_participant, create_programme
 from grant_management.tests.test_protected_fields import user_with
 from core.test_helpers import LogInHelper
+from individual.models import IndividualDataSourceUpload
 from tasks_management.models import Task, TaskExecutor, TaskGroup
 
 
@@ -104,3 +107,26 @@ class BusinessPlanDocumentApiTest(TestCase):
         response = business_plan_document(request, uploaded.data["document_id"])
         self.assertEqual(response.status_code, 200)
         self.assertEqual(b"".join(response.streaming_content), b"%PDF-1.7 plan")
+
+    def test_an_upload_approval_executor_can_open_a_document_in_the_file(self):
+        uploaded = self.upload(self.maker)
+        upload = IndividualDataSourceUpload(source_name="grants.csv", source_type="beneficiary import")
+        upload.save(username=self.admin.login_name)
+        PlanApprovalService(self.maker).submit_upload(upload, self.benefit_plan, INDIVIDUAL_BENEFICIARY, [{
+            "id": str(self.beneficiary.id),
+            "incoming_data": {BUSINESS_PLAN_DOCUMENT_KEY: uploaded.data["document_id"]},
+            "current_data": {},
+        }])
+        task = Task.objects.get(entity_id=str(upload.id), business_event=UPLOAD_BUSINESS_EVENT)
+        self.assertEqual(task.task_group_id, self.group.id)
+
+        request = self.factory.get(
+            f"/api/grant_management/business-plan-documents/{uploaded.data['document_id']}/")
+        force_authenticate(request, user=self.checker)
+        response = business_plan_document(request, uploaded.data["document_id"])
+        self.assertEqual(response.status_code, 200)
+
+        # An approver outside the task group still can't open it.
+        outsider = user_with("ag_doc_other_checker", "gql_plan_approval_perms")
+        force_authenticate(request, user=outsider)
+        self.assertEqual(business_plan_document(request, uploaded.data["document_id"]).status_code, 404)

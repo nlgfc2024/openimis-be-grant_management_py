@@ -20,8 +20,6 @@ MAX_BUSINESS_PLAN_BYTES = 25 * 1024 * 1024
 # Business plans are PDF only, so every plan can be previewed in the browser.
 PDF_CONTENT_TYPE = "application/pdf"
 PDF_SIGNATURE = b"%PDF-"
-TASK_SOURCE = "calcrule_attendance_grant.plan_approval"
-OPEN_TASK_STATUSES = ("RECEIVED", "ACCEPTED")
 
 
 def _beneficiary(beneficiary_id, is_group):
@@ -139,19 +137,14 @@ def _may_open_document(user, document, beneficiary):
     if str(json_ext.get(BUSINESS_PLAN_DOCUMENT_KEY, "")) == str(document.id):
         return True
 
-    from tasks_management.models import Task
+    # The waiting approval, submitted from the tab or in a grant upload, that proposes this document.
+    from grant_management.plan_approval import pending_approval
 
-    tasks = Task.objects.filter(
-        entity_id=str(beneficiary.id),
-        business_event=TASK_SOURCE,
-        status__in=OPEN_TASK_STATUSES,
-        is_deleted=False,
-    ).select_related("task_group")
-    for task in tasks:
-        incoming = (task.data or {}).get("incoming_data") or {}
-        if str(incoming.get(BUSINESS_PLAN_DOCUMENT_KEY, "")) == str(document.id) and _is_task_executor(user, task):
-            return True
-    return False
+    pending = pending_approval(beneficiary)
+    if pending is None:
+        return False
+    task, proposed = pending
+    return str(proposed.get(BUSINESS_PLAN_DOCUMENT_KEY, "")) == str(document.id) and _is_task_executor(user, task)
 
 
 @api_view(["GET"])
