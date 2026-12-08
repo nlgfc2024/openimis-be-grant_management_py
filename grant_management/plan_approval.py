@@ -59,9 +59,8 @@ GROUP_BENEFICIARY = "GroupBeneficiary"
 REASON_KEY = "reason"
 
 AMOUNT_KEYS = tuple(key for key in GRANT_KEYS if key.endswith("_amount"))
-# What sizes the first tranche: frozen once any part of it is paid. The business plan
-# document does not size it, so a wrong document can still be replaced.
-FROZEN_ONCE_PAID_KEYS = tuple(key for key in GRANT_KEYS if key != BUSINESS_PLAN_DOCUMENT_KEY)
+# What sizes the first tranche: frozen once any part of it is paid.
+FROZEN_ONCE_PAID_KEYS = GRANT_KEYS
 
 
 def beneficiary_model(beneficiary_type):
