@@ -223,4 +223,5 @@ The approval keeps the task source and business events
 `calcrule_attendance_grant.plan_approval_upload` it had before this module was split
 from the calculation rule, so existing task groups and waiting approvals still work.
 A deployment that set these rights under the `calcrule_attendance_grant` module
-configuration must move them to `grant_management`.
+configuration must move them to `grant_management`: the old keys are not read, so
+until they move the defaults above apply.
