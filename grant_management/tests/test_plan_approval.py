@@ -257,6 +257,17 @@ class PlanApprovalTest(TestCase):
                           "business_plan_reference": "Legacy BP-7"})
             PlanApprovalService(self.maker).submit(self.beneficiary, {BUSINESS_PLAN_DOCUMENT_KEY: document_id})
 
+    def test_the_business_plan_document_can_be_replaced_once_the_first_tranche_is_paid(self):
+        paid = {str(self.beneficiary.id): [{"tranche": 1, "grant_component": "cash"}]}
+        self.beneficiary.__class__.objects.filter(id=self.beneficiary.id).update(
+            json_ext={**self.beneficiary.json_ext, BUSINESS_PLAN_DOCUMENT_KEY: self.document_id(self.beneficiary)})
+        self.beneficiary.refresh_from_db()
+        replacement = str(create_document(self.admin, self.beneficiary).id)
+        with patch("grant_management.payment_state.tranche_one_benefits", return_value=paid):
+            PlanApprovalService(self.maker).submit(self.beneficiary, {BUSINESS_PLAN_DOCUMENT_KEY: replacement})
+        task = Task.objects.get(entity_id=self.beneficiary.id, status=Task.Status.ACCEPTED)
+        self.assertEqual(task.data["incoming_data"], {BUSINESS_PLAN_DOCUMENT_KEY: replacement})
+
     def test_household_beneficiaries_are_approved_the_same_way(self):
         group_plan = create_programme(self.admin, 'AGAPPRG', json_ext={"allowed_grant_types": ["CASH"]},
                                       plan_type='GROUP')
