@@ -137,13 +137,15 @@ class PlanApprovalTest(TestCase):
                         self.beneficiary, {**PROPOSAL, BUSINESS_PLAN_DOCUMENT_KEY: self.document_id(self.beneficiary),
                                            **proposal})
 
-    def test_an_approval_requires_a_document_belonging_to_the_beneficiary(self):
-        with self.assertRaisesMessage(ValidationError, "Upload a business plan document"):
-            PlanApprovalService(self.maker).submit(self.beneficiary, {"approved_grant_amount": 900})
+    def test_an_approval_without_a_document_is_submitted(self):
+        PlanApprovalService(self.maker).submit(self.beneficiary, {"approved_grant_amount": 900})
+        task = Task.objects.get(entity_id=self.beneficiary.id, status=Task.Status.ACCEPTED)
+        self.assertNotIn(BUSINESS_PLAN_DOCUMENT_KEY, task.data["incoming_data"])
 
+    def test_a_document_must_belong_to_the_beneficiary(self):
         other = create_participant(self.admin, self.benefit_plan, "Other document owner", {})
         other_document = create_document(self.admin, other)
-        with self.assertRaisesMessage(ValidationError, "Upload a business plan document"):
+        with self.assertRaisesMessage(ValidationError, "does not belong to this beneficiary"):
             PlanApprovalService(self.maker).submit(self.beneficiary, {
                 BUSINESS_PLAN_DOCUMENT_KEY: str(other_document.id),
             })

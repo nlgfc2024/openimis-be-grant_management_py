@@ -128,11 +128,19 @@ class GrantUploadTest(TestCase):
         self.beneficiary.refresh_from_db()
         self.assertEqual(self.beneficiary.json_ext, {"note": "keep"})
 
-    def test_a_grant_file_without_a_business_plan_document_is_rejected(self):
+    def test_a_grant_file_without_a_business_plan_document_is_accepted(self):
         upload, summary = upload_rows(
             self.maker, self.benefit_plan,
             {"ID": str(self.beneficiary.id), "approved_grant_amount": 1000},
         )
+        self.assertEqual((upload.status, summary), ("WAITING_FOR_VERIFICATION", {"applied": 0, "tasks": 1, "invalid": 0}))
+        self.assertEqual(self.task(upload).data["rows"][0]["incoming_data"], {"approved_grant_amount": 1000})
+
+    def test_a_grant_file_with_another_beneficiarys_document_is_rejected(self):
+        upload, summary = self.upload({
+            "ID": str(self.beneficiary.id), "approved_grant_amount": 1000,
+            BUSINESS_PLAN_DOCUMENT_KEY: self.document_id(self.other),
+        })
         self.assertEqual((upload.status, summary), ("FAIL", {"applied": 0, "tasks": 0, "invalid": 1}))
         self.assertEqual(row_errors(upload)[str(self.beneficiary.id)], [{
             "field_name": BUSINESS_PLAN_DOCUMENT_KEY,

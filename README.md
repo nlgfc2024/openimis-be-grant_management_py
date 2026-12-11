@@ -63,8 +63,9 @@ Plan approval uses the CoreMIS maker-checker tasks:
    `calcrule_attendance_grant.plan_approval`, holding the proposed values. The
    beneficiary does not change yet. Only one approval can be open per beneficiary:
    the beneficiary is locked while a submission is checked and created, so two
-   requests cannot both create one. A proposal needs a business plan document uploaded
-   for the beneficiary (see [Business plan documents](#business-plan-documents)).
+   requests cannot both create one. A business plan document is optional; one that is
+   given must be uploaded for that beneficiary (see
+   [Business plan documents](#business-plan-documents)).
    Until the first payment the grant details can change freely. Once any part of the
    first tranche is paid, they are frozen: the grant types, amount, tranche amounts and
    business plan document can no longer change.
@@ -172,8 +173,8 @@ rights or the approval. Set `allowed_grant_types` to `["CASH"]` for UPG,
 
 ## Business plan documents
 
-A grant proposal carries the beneficiary's business plan as a stored document, not
-a reference. The module stores it in `BusinessPlanDocument` (table
+A grant proposal can carry the beneficiary's business plan as a stored document, not
+a reference. The document is optional. The module stores it in `BusinessPlanDocument` (table
 `grant_management_business_plan_document`, files under
 `grant_management/business_plans/` in the default storage):
 
@@ -188,8 +189,9 @@ a reference. The module stores it in `BusinessPlanDocument` (table
   for that document or when it is the beneficiary's approved one. Anyone else, and
   anyone without access to the programme, gets 404.
 
-A submission or uploaded grant row whose `business_plan_document_id` does not belong
-to that beneficiary and programme is refused.
+A submission or uploaded grant row without a `business_plan_document_id` is accepted.
+One whose `business_plan_document_id` does not belong to that beneficiary and
+programme is refused.
 
 ## Payment state
 
