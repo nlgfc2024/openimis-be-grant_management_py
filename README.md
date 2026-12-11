@@ -206,6 +206,14 @@ A submission or uploaded grant row without a `business_plan_document_id` is acce
 One whose `business_plan_document_id` does not belong to that beneficiary and
 programme is refused.
 
+An upload is stored straight away, before the plan is submitted. A daily job
+(`grant_management.scheduled_tasks`, 02:30) removes the file and row of every document
+older than `business_plan_document_retention_days` that nothing uses: a plan uploaded
+and never submitted, one replaced by another upload before submission, and one whose
+approval, from the form or in a grant upload, was rejected. It keeps documents that
+are, or once were, a beneficiary's approved document (its `json_ext` or history),
+for audit, and those a waiting approval proposes. Each removal is logged.
+
 ## Payment state
 
 `grant_management.payment_state` reads what has been paid of a grant from the
@@ -233,6 +241,7 @@ tells the rule whether a beneficiary's plan counts as approved.
 | `gql_plans_and_grants_perms` | `["210001"]` | Right to submit grant details for approval. |
 | `gql_utilization_assessment_perms` | `["210002"]` | Right to change the utilization keys. |
 | `gql_plan_approval_perms` | `["210003"]` | Right to approve or reject submitted business plans. |
+| `business_plan_document_retention_days` | `30` | Days an unused business plan document is kept before the daily cleanup removes it. |
 
 The approval keeps the task source and business events
 `calcrule_attendance_grant.plan_approval` and
