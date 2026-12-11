@@ -25,6 +25,7 @@ from decimal import Decimal, InvalidOperation
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
+from grant_management.access import accessible_beneficiary_ids
 from grant_management.apps import GrantManagementConfig
 from grant_management.constants import GRANT_TYPES, tranche_amount_key
 from grant_management import payment_state
@@ -126,6 +127,8 @@ class GrantUtilizationUpload:
         self.user = user
         self.benefit_plan = benefit_plan
         self.is_group = benefit_plan.type == "GROUP"
+        # IDs of the file's beneficiaries outside the user's districts.
+        self.outside_districts = set()
 
     def process(self, rows, upload=None):
         columns = self._columns(rows)
@@ -263,7 +266,10 @@ class GrantUtilizationUpload:
         queryset = model.objects.filter(id__in=ids, benefit_plan=self.benefit_plan, is_deleted=False).order_by("id")
         if lock:
             queryset = queryset.select_for_update()
-        return {str(beneficiary.id): beneficiary for beneficiary in queryset}
+        beneficiaries = {str(beneficiary.id): beneficiary for beneficiary in queryset}
+        accessible = accessible_beneficiary_ids(self.user, model, beneficiaries)
+        self.outside_districts = set(beneficiaries) - accessible
+        return {beneficiary_id: beneficiaries[beneficiary_id] for beneficiary_id in accessible}
 
     # Row validation
 
@@ -276,7 +282,9 @@ class GrantUtilizationUpload:
 
         beneficiary_id = _uuid(data.get(ID_COLUMN))
         beneficiary = beneficiaries.get(str(beneficiary_id)) if beneficiary_id else None
-        if beneficiary is None:
+        if beneficiary is None and str(beneficiary_id) in self.outside_districts:
+            error(ID_COLUMN, "%r is outside the districts you can work in" % data.get(ID_COLUMN))
+        elif beneficiary is None:
             kind = "household beneficiary" if self.is_group else "beneficiary"
             error(ID_COLUMN, "%r is not a %s of this programme" % (data.get(ID_COLUMN), kind))
 
