@@ -143,9 +143,9 @@ class PlanApprovalService:
             document_id = proposed.get(BUSINESS_PLAN_DOCUMENT_KEY) if BUSINESS_PLAN_DOCUMENT_KEY in proposed \
                 else current.get(BUSINESS_PLAN_DOCUMENT_KEY)
             from grant_management.documents import business_plan_document_belongs_to
-            if not business_plan_document_belongs_to(document_id, beneficiary):
-                raise ValidationError(_("Upload a business plan document for this beneficiary before submitting "
-                                        "the plan for approval."))
+            # The document is optional; one that is given must be this beneficiary's.
+            if document_id and not business_plan_document_belongs_to(document_id, beneficiary):
+                raise ValidationError(_("The business plan document does not belong to this beneficiary."))
             frozen = frozen_changes(beneficiary, current, proposed)
             if frozen:
                 raise ValidationError(frozen)

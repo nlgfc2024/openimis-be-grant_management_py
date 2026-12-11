@@ -292,10 +292,11 @@ class GrantUtilizationUpload:
         if beneficiary is not None and not errors:
             merged = {**as_json_ext(beneficiary.json_ext), **patch}
             if is_grant_file:
-                if patch:
+                # The document is optional; one that is given must be this beneficiary's.
+                document_id = patch.get(BUSINESS_PLAN_DOCUMENT_KEY)
+                if document_id:
                     from grant_management.documents import business_plan_document_belongs_to
 
-                    document_id = patch.get(BUSINESS_PLAN_DOCUMENT_KEY, merged.get(BUSINESS_PLAN_DOCUMENT_KEY))
                     if not business_plan_document_belongs_to(document_id, beneficiary):
                         error(BUSINESS_PLAN_DOCUMENT_KEY,
                               "must be an uploaded business plan document for this beneficiary")
