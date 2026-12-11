@@ -18,7 +18,11 @@ DEFAULT_CONFIG = {
     # Right to approve or reject a submitted business plan (plan status, approval
     # date, approver and rejection reason).
     "gql_plan_approval_perms": ["210003"],
+    # Days an uploaded business plan document is kept while nothing uses it. Older unused
+    # documents are removed by the daily cleanup (grant_management.document_cleanup).
+    "business_plan_document_retention_days": 30,
 }
+RIGHTS_FIELDS = ("gql_plans_and_grants_perms", "gql_utilization_assessment_perms", "gql_plan_approval_perms")
 
 
 class GrantManagementConfig(AppConfig):
@@ -28,6 +32,7 @@ class GrantManagementConfig(AppConfig):
     gql_plans_and_grants_perms = DEFAULT_CONFIG["gql_plans_and_grants_perms"]
     gql_utilization_assessment_perms = DEFAULT_CONFIG["gql_utilization_assessment_perms"]
     gql_plan_approval_perms = DEFAULT_CONFIG["gql_plan_approval_perms"]
+    business_plan_document_retention_days = DEFAULT_CONFIG["business_plan_document_retention_days"]
 
     def ready(self):
         from core.models import ModuleConfiguration
@@ -47,10 +52,14 @@ class GrantManagementConfig(AppConfig):
             raise ValidationError({"config": "Configuration must be valid JSON."}) from error
         if not isinstance(config, dict):
             raise ValidationError({"config": "Configuration must be a JSON object."})
-        for field in DEFAULT_CONFIG:
+        for field in RIGHTS_FIELDS:
             values = config.get(field, DEFAULT_CONFIG[field])
             if not isinstance(values, list) or not values or not all(str(value).isdigit() for value in values):
                 raise ValidationError({"config": "%s must be a non-empty list of right codes." % field})
+        days = config.get("business_plan_document_retention_days", DEFAULT_CONFIG["business_plan_document_retention_days"])
+        if isinstance(days, bool) or not isinstance(days, int) or days < 1:
+            raise ValidationError({"config": "business_plan_document_retention_days must be a whole number of days, "
+                                             "1 or more."})
 
     @classmethod
     def _reload_module_config(cls, instance):
