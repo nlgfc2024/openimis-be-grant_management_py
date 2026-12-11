@@ -13,8 +13,8 @@ def create_programme(user, code, json_ext=None, plan_type="INDIVIDUAL"):
     )
 
 
-def create_participant(user, benefit_plan, first_name, json_ext=None):
-    individual = create_individual(user.username, payload_override={"first_name": first_name})
+def create_participant(user, benefit_plan, first_name, json_ext=None, location=None):
+    individual = create_individual(user.username, payload_override={"first_name": first_name, "location": location})
     with applying_plan_decision():
         result = BeneficiaryService(user).create({
             "individual_id": individual.id,

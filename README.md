@@ -31,6 +31,18 @@ the paid parts (`cash`, `in_kind`) and the beneficiary keys (`grant_types`,
 `grant_management.programme` reads the programme's `allowed_grant_types` from
 `BenefitPlan.json_ext`. The calculation rule uses both.
 
+## Programme and district access
+
+Uploading, opening and submitting a beneficiary's plan, recording its utilization,
+reading its waiting approval and uploading its grant row follow the scoping
+social_protection gives beneficiary lists (`Beneficiary.get_queryset`,
+`GroupBeneficiary.get_queryset`, in `grant_management.access`): the user needs access
+to the programme and, with `ROW_SECURITY`, the beneficiary must be in one of the
+user's districts (`UserDistrict`). IMIS administrators are not limited. Outside the
+user's districts a document request gets 404, a mutation or query fails with
+"outside the districts you can work in", and an upload row is invalid. Deciding a
+plan approval checks programme access only: the task group sets who decides.
+
 ## Protected beneficiary fields
 
 The keys that size and release the grant payments sit on the beneficiary's
@@ -97,7 +109,8 @@ cannot see tasks outside their task groups.
 
 The `recordUtilisationAssessment` mutation (`id`, `isGroup`, `jsonExt` with
 `utilization_percentage` or `utilization_confirmed`, and `utilization_notes`) needs
-right `210002` and access to the programme. It merges only these keys into the
+right `210002` and access to the beneficiary (see
+[Programme and district access](#programme-and-district-access)). It merges only these keys into the
 beneficiary's current `json_ext` under a row lock, so a change made elsewhere since
 the page loaded is kept, and keeps the record's own status. A new or changed result
 or note is dated today and signed by the user, and is refused until tranche one is
@@ -148,8 +161,8 @@ Every file:
   and files that mix grant and utilization columns; a refused file changes nothing.
 - needs access to the programme and the right for its columns: `210001` for grant
   details, `210002` for utilization, or the whole upload is refused.
-- is checked row by row: the beneficiary belongs to the programme and appears in one
-  row only; a grant row has at least one value, its beneficiary has no other
+- is checked row by row: the beneficiary belongs to the programme, is in one of the
+  user's districts and appears in one row only; a grant row has at least one value, its beneficiary has no other
   approval waiting, and it does not change the grant of a beneficiary whose first
   tranche is being paid (the file's beneficiaries are locked until its task is
   created); `approved_grant_amount` is positive and per-tranche amounts are 0
@@ -179,7 +192,7 @@ a reference. The document is optional. The module stores it in `BusinessPlanDocu
 `grant_management/business_plans/` in the default storage):
 
 - `POST /api/grant_management/business-plan-documents/` (multipart: `beneficiary_id`,
-  `is_group`, `file`) needs right `210001` and access to the programme. It accepts
+  `is_group`, `file`) needs right `210001` and access to the beneficiary. It accepts
   only a PDF (a `.pdf` name and PDF content) under 25 MB, so every plan can be
   previewed in the browser, and returns `document_id`, which the proposal submits as
   `business_plan_document_id`.
@@ -187,11 +200,19 @@ a reference. The document is optional. The module stores it in `BusinessPlanDocu
   PDF inline, for preview in the browser, never cached, to IMIS administrators,
   users with `210001`, and users with `210003` who are executors of an open approval
   for that document or when it is the beneficiary's approved one. Anyone else, and
-  anyone without access to the programme, gets 404.
+  anyone without access to the beneficiary, gets 404.
 
 A submission or uploaded grant row without a `business_plan_document_id` is accepted.
 One whose `business_plan_document_id` does not belong to that beneficiary and
 programme is refused.
+
+An upload is stored straight away, before the plan is submitted. A daily job
+(`grant_management.scheduled_tasks`, 02:30) removes the file and row of every document
+older than `business_plan_document_retention_days` that nothing uses: a plan uploaded
+and never submitted, one replaced by another upload before submission, and one whose
+approval, from the form or in a grant upload, was rejected. It keeps documents that
+are, or once were, a beneficiary's approved document (its `json_ext` or history),
+for audit, and those a waiting approval proposes. Each removal is logged.
 
 ## Payment state
 
@@ -220,6 +241,7 @@ tells the rule whether a beneficiary's plan counts as approved.
 | `gql_plans_and_grants_perms` | `["210001"]` | Right to submit grant details for approval. |
 | `gql_utilization_assessment_perms` | `["210002"]` | Right to change the utilization keys. |
 | `gql_plan_approval_perms` | `["210003"]` | Right to approve or reject submitted business plans. |
+| `business_plan_document_retention_days` | `30` | Days an unused business plan document is kept before the daily cleanup removes it. |
 
 The approval keeps the task source and business events
 `calcrule_attendance_grant.plan_approval` and
