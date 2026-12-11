@@ -10,6 +10,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from grant_management.access import can_access_beneficiary
 from grant_management.apps import GrantManagementConfig
 from grant_management.models import BusinessPlanDocument
 from grant_management.constants import BUSINESS_PLAN_DOCUMENT_KEY
@@ -83,6 +84,8 @@ def upload_business_plan_document(request):
     if beneficiary is None:
         raise Http404
     _require_benefit_plan_access(request.user, beneficiary.benefit_plan_id)
+    if not can_access_beneficiary(request.user, beneficiary):
+        raise Http404
 
     uploaded_file = request.FILES.get("file")
     if uploaded_file is None:
@@ -160,6 +163,8 @@ def business_plan_document(request, document_id):
     try:
         _require_benefit_plan_access(request.user, document.benefit_plan_id)
     except PermissionDenied:
+        raise Http404
+    if not can_access_beneficiary(request.user, beneficiary):
         raise Http404
     if not _may_open_document(request.user, document, beneficiary):
         raise Http404

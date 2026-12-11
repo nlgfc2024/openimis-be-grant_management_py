@@ -16,19 +16,17 @@ class Query(graphene.ObjectType):
     )
 
     def resolve_pending_beneficiary_plan_approval(self, info, beneficiary_id, is_group=False):
-        from social_protection.benefit_plan_access import require_benefit_plan_access
-        from social_protection.models import Beneficiary, GroupBeneficiary
-
+        from grant_management.access import beneficiary_model, require_beneficiary_access
         from grant_management.plan_approval import UPLOAD_BUSINESS_EVENT, approver_name, pending_approval
 
         user = info.context.user
         if not any(user.has_perms(getattr(GrantManagementConfig, perms)) for perms in VIEW_PERMS):
             raise PermissionDenied("Unauthorized")
-        model = GroupBeneficiary if is_group else Beneficiary
+        model = beneficiary_model(is_group)
         beneficiary = model.objects.filter(id=beneficiary_id, is_deleted=False).first()
         if beneficiary is None:
             return None
-        require_benefit_plan_access(user, beneficiary.benefit_plan_id)
+        require_beneficiary_access(user, beneficiary)
         pending = pending_approval(beneficiary)
         if pending is None:
             return None

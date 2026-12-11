@@ -6,6 +6,7 @@ from django.utils.translation import gettext as _
 from core.gql.gql_mutations.base_mutation import BaseMutation
 from core.schema import OpenIMISMutation
 
+from grant_management.access import beneficiary_model, require_beneficiary_access
 from grant_management.apps import GrantManagementConfig
 from grant_management.plan_approval import PlanApprovalService
 from grant_management.protected_fields import as_json_ext
@@ -32,14 +33,11 @@ class SubmitBeneficiaryPlanMutation(BaseMutation):
 
     @classmethod
     def _mutate(cls, user, **data):
-        from social_protection.benefit_plan_access import require_benefit_plan_access
-        from social_protection.models import Beneficiary, GroupBeneficiary
-
-        model = GroupBeneficiary if data.get("is_group") else Beneficiary
+        model = beneficiary_model(data.get("is_group"))
         beneficiary = model.objects.filter(id=data["id"], is_deleted=False).select_related("benefit_plan").first()
         if beneficiary is None:
             raise ValidationError(_("The beneficiary was not found."))
-        require_benefit_plan_access(user, beneficiary.benefit_plan_id)
+        require_beneficiary_access(user, beneficiary)
         PlanApprovalService(user).submit(beneficiary, as_json_ext(data.get("json_ext")))
         return None
 
@@ -68,16 +66,13 @@ class RecordUtilisationAssessmentMutation(BaseMutation):
 
     @classmethod
     def _mutate(cls, user, **data):
-        from social_protection.benefit_plan_access import require_benefit_plan_access
-        from social_protection.models import Beneficiary, GroupBeneficiary
-
         from grant_management.utilisation import record_utilisation
 
-        model = GroupBeneficiary if data.get("is_group") else Beneficiary
+        model = beneficiary_model(data.get("is_group"))
         beneficiary = model.objects.filter(id=data["id"], is_deleted=False).first()
         if beneficiary is None:
             raise ValidationError(_("The beneficiary was not found."))
-        require_benefit_plan_access(user, beneficiary.benefit_plan_id)
+        require_beneficiary_access(user, beneficiary)
         record_utilisation(user, model, beneficiary.id, as_json_ext(data.get("json_ext")))
         return None
 
