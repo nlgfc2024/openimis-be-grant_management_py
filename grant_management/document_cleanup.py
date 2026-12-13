@@ -36,8 +36,10 @@ def remove_unused_business_plan_documents(now=None):
         try:
             document.file.delete(save=False)
         except OSError:
-            logger.warning("Could not delete the file %s of business plan document %s",
+            # Keep the row, so the next run tries the file again.
+            logger.warning("Could not delete the file %s of business plan document %s; will retry",
                            document.file.name, document.id, exc_info=True)
+            continue
         document_id = document.id
         document.delete()
         removed += 1
