@@ -5,6 +5,7 @@ from unittest.mock import MagicMock, patch
 
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
+from django.core.files.storage import FileSystemStorage
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
@@ -136,6 +137,15 @@ class BusinessPlanDocumentCleanupTest(TestCase):
         document.file.storage.delete(document.file.name)
         self.assertEqual(self.cleanup(), 1)
         self.assertFalse(BusinessPlanDocument.objects.filter(id=document.id).exists())
+
+    def test_a_document_whose_file_cannot_be_deleted_is_kept_for_the_next_run(self):
+        document = self.document()
+        with patch.object(FileSystemStorage, "delete", side_effect=PermissionError("read-only")), \
+                self.assertLogs("grant_management.document_cleanup", "WARNING"):
+            self.assertEqual(self.cleanup(), 0)
+        self.assertKept(document)
+        self.assertEqual(self.cleanup(), 1)
+        self.assertRemoved(document)
 
     def test_the_retention_age_comes_from_the_module_configuration(self):
         document = self.document()

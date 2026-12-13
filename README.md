@@ -212,7 +212,8 @@ older than `business_plan_document_retention_days` that nothing uses: a plan upl
 and never submitted, one replaced by another upload before submission, and one whose
 approval, from the form or in a grant upload, was rejected. It keeps documents that
 are, or once were, a beneficiary's approved document (its `json_ext` or history),
-for audit, and those a waiting approval proposes. Each removal is logged.
+for audit, and those a waiting approval proposes. Each removal is logged. When a
+file cannot be deleted, its row is kept and the next run tries again.
 
 ## Payment state
 
