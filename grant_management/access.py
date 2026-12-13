@@ -10,6 +10,7 @@ from django.core.exceptions import PermissionDenied
 
 
 def beneficiary_model(is_group):
+    """GroupBeneficiary for a GROUP programme, Beneficiary for an INDIVIDUAL one."""
     from social_protection.models import Beneficiary, GroupBeneficiary
 
     return GroupBeneficiary if is_group else Beneficiary

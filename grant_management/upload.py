@@ -25,7 +25,7 @@ from decimal import Decimal, InvalidOperation
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
-from grant_management.access import accessible_beneficiary_ids
+from grant_management.access import accessible_beneficiary_ids, beneficiary_model
 from grant_management.apps import GrantManagementConfig
 from grant_management.constants import GRANT_TYPES, tranche_amount_key
 from grant_management import payment_state
@@ -259,9 +259,7 @@ class GrantUtilizationUpload:
         return repeated
 
     def _beneficiaries(self, rows, lock=False):
-        from social_protection.models import Beneficiary, GroupBeneficiary
-
-        model = GroupBeneficiary if self.is_group else Beneficiary
+        model = beneficiary_model(self.is_group)
         ids = {_uuid((row.json_ext or {}).get(ID_COLUMN)) for row in rows} - {None}
         queryset = model.objects.filter(id__in=ids, benefit_plan=self.benefit_plan, is_deleted=False).order_by("id")
         if lock:

@@ -28,6 +28,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
 from django.utils.translation import gettext as _
 
+from grant_management.access import beneficiary_model
 from grant_management.apps import GrantManagementConfig
 from grant_management.constants import (
     APPROVED,
@@ -64,9 +65,9 @@ AMOUNT_KEYS = tuple(key for key in GRANT_KEYS if key.endswith("_amount"))
 FROZEN_ONCE_PAID_KEYS = GRANT_KEYS
 
 
-def beneficiary_model(beneficiary_type):
-    from social_protection.models import Beneficiary, GroupBeneficiary
-    return {INDIVIDUAL_BENEFICIARY: Beneficiary, GROUP_BENEFICIARY: GroupBeneficiary}[beneficiary_type]
+def task_beneficiary_model(task):
+    """The beneficiary model an approval task is for."""
+    return beneficiary_model(task.data.get(BENEFICIARY_TYPE_KEY) == GROUP_BENEFICIARY)
 
 
 def beneficiary_type_of(beneficiary):
@@ -327,7 +328,7 @@ def check_decision(user, task, business_status, additional_data):
 def frozen_proposals(task):
     """Why the task's proposals can no longer be approved, or None: a first tranche paid
     since they were submitted freezes the grant they would change."""
-    model = beneficiary_model(task.data.get(BENEFICIARY_TYPE_KEY, INDIVIDUAL_BENEFICIARY))
+    model = task_beneficiary_model(task)
     problems = []
     for beneficiary_id, proposal in task_proposals(task):
         beneficiary = model.objects.filter(id=beneficiary_id, is_deleted=False).first()
@@ -351,7 +352,7 @@ def task_proposals(task):
 def task_benefit_plan_ids(task):
     """Every programme an approval task touches: the one it was submitted for and those of
     each beneficiary it holds."""
-    model = beneficiary_model(task.data.get(BENEFICIARY_TYPE_KEY, INDIVIDUAL_BENEFICIARY))
+    model = task_beneficiary_model(task)
     if task.business_event == UPLOAD_BUSINESS_EVENT:
         ids = [row.get("id") for row in task.data.get("rows") or []]
     else:
@@ -384,7 +385,7 @@ def apply_decision(task, user):
     approved = task.status == Task.Status.COMPLETED
     reason = None if approved else rejection_reason(
         ((task.json_ext or {}).get("additional_resolve_data") or {}).get(str(user.id)))
-    model = beneficiary_model(task.data.get(BENEFICIARY_TYPE_KEY, INDIVIDUAL_BENEFICIARY))
+    model = task_beneficiary_model(task)
 
     try:
         with transaction.atomic(), applying_plan_decision():

@@ -10,7 +10,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from grant_management.access import can_access_beneficiary
+from grant_management.access import beneficiary_model, can_access_beneficiary
 from grant_management.apps import GrantManagementConfig
 from grant_management.models import BusinessPlanDocument
 from grant_management.constants import BUSINESS_PLAN_DOCUMENT_KEY
@@ -24,10 +24,7 @@ PDF_SIGNATURE = b"%PDF-"
 
 
 def _beneficiary(beneficiary_id, is_group):
-    from social_protection.models import Beneficiary, GroupBeneficiary
-
-    model = GroupBeneficiary if is_group else Beneficiary
-    return model.objects.filter(id=beneficiary_id, is_deleted=False).select_related("benefit_plan").first()
+    return beneficiary_model(is_group).objects.filter(id=beneficiary_id, is_deleted=False).select_related("benefit_plan").first()
 
 
 def _require_benefit_plan_access(user, benefit_plan_id):
