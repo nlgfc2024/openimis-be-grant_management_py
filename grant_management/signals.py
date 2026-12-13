@@ -114,9 +114,9 @@ def _service_data(kwargs):
 
 
 def _beneficiary_model(service_name):
-    from social_protection.models import Beneficiary, GroupBeneficiary
+    from grant_management.access import beneficiary_model
 
-    return GroupBeneficiary if service_name == "GroupBeneficiaryService" else Beneficiary
+    return beneficiary_model(service_name == "GroupBeneficiaryService")
 
 
 def _current(model, obj_id):
